@@ -4315,6 +4315,8 @@ html, body {
   box-shadow: 0 0 0 6px rgba(59,166,255,0.35);
 }
 
+.v100-arrow { width: 40px; height: 40px; transition: transform .15s linear; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
+.v100-arrow svg { display: block; }
 .puck-arrow {
   position: absolute;
   left: 50%;
@@ -5824,6 +5826,8 @@ body.v100.v100-classic #v100-back-map { display: flex; }
 .v100-round .v90-ico { width: 22px; height: 22px; }
 .v100-round.on { color: var(--acc); }
 #v100-locate.on { background: var(--acc); color: var(--onAcc); }
+#v100-locate.on .v90-ico path { fill: currentColor; }
+#v100-locate.on.rot { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--acc), 0 2px 8px rgba(0,0,0,.35); }
 .v100-side-btns { position: absolute; z-index: 1001; right: 10px; bottom: 18px; display: flex; flex-direction: column; gap: 10px; transition: bottom .15s; }
 body.nav-running-shown .v100-side-btns { bottom: 86px; }
 .v100-card-open .v100-side-btns { display: none; }
@@ -6995,8 +6999,18 @@ body.v102 #toast { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: auto
   var STORAGE_KEY = "jipeRotas_savedRoutes_v1";
   var DRAFT_KEY = "jipeRotas_draft_v1";
 
-  var APP_VERSION = "10.6.1";
+  var APP_VERSION = "10.6.2";
   var CHANGELOG = [
+    {
+      version: "10.6.2",
+      date: "03/12/2026",
+      changes: [
+        "Seta com bússola (como no Maps.me): parado ou devagar, a seta aponta para onde o celular está virado; andando de carro, vale a direção do caminho",
+        "Sua posição no mapa inicial virou uma seta grande azul (estilo Maps.me), e o botão de posição ganhou o desenho de seta",
+        "Botão de posição com dois modos: toque para seguir; tocando de novo alterna entre \"o mapa gira com você\" (frente para cima, como na navegação) e \"norte para cima\" (só a seta gira). O app lembra o último modo",
+        "Arrastou o mapa ou abriu uma rota: ele para de seguir e volta com o norte para cima"
+      ]
+    },
     {
       version: "10.6.1",
       date: "26/11/2026",
@@ -13698,6 +13712,16 @@ body.v102 #toast { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: auto
     });
   }
 
+  // v10.6.2: no mapa inicial, seta grande no estilo do Maps.me (azul com borda branca); sem direção, bolinha
+  function v100PosIcon(hasHeading) {
+    if (!hasHeading) return youAreHereIcon(false);
+    return L.divIcon({
+      className: "you-are-here-wrapper v100-pos",
+      html: '<div class="you-are-here-puck v100-arrow"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M20 3 L34 35 L20 27 L6 35 Z" fill="#2f7cf6" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg></div>',
+      iconSize: [40, 40],
+      iconAnchor: [20, 20]
+    });
+  }
   function youAreHereIcon(hasHeading) {
     var html = hasHeading
       ? '<div class="you-are-here-puck"><div class="puck-arrow"></div><div class="puck-dot"></div></div>'
@@ -24921,12 +24945,13 @@ body.v102 #toast { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: auto
   (function () {
     try { var j = JSON.parse(localStorage.getItem(V100_LAYERS_KEY) || "null"); if (j) for (var k in j) if (k in v100.show) v100.show[k] = !!j[k]; } catch (e) {}
   })();
-  ["rec", "layers", "locate", "flag", "tent", "user", "sun", "help", "star", "phone", "grid", "map", "x"].forEach(function (k) {
+  ["rec", "layers", "locate", "navarrow", "flag", "tent", "user", "sun", "help", "star", "phone", "grid", "map", "x"].forEach(function (k) {
     if (V90_ICONS[k]) return;
     V90_ICONS[k] = {
       rec: '<circle cx="12" cy="12" r="6.5" fill="currentColor" stroke="none"/>',
       layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
       locate: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+      navarrow: '<path d="M12 3 L19 20 L12 16 L5 20 Z" stroke-linejoin="round"/>',
       flag: '<path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>',
       tent: '<path d="M12 4 3 20h18z"/><path d="M12 4v16M9 20l3-6 3 6"/>',
       user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
@@ -24966,7 +24991,7 @@ body.v102 #toast { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: auto
       '<div id="v100-layers" class="hidden" role="dialog" aria-label="Camadas"></div>' +
       '<div class="v100-side-btns">' +
         '<button type="button" class="v100-round" id="v100-compass" aria-label="Bússola">' + v90Svg("compass") + "</button>" +
-        '<button type="button" class="v100-round" id="v100-locate" aria-label="Minha posição">' + v90Svg("locate") + "</button>" +
+        '<button type="button" class="v100-round" id="v100-locate" aria-label="Minha posição">' + v90Svg("navarrow") + "</button>" +
       "</div>" +
       '<div class="v100-legend" id="v100-legend"></div>' +
       '<div id="v100-card" class="hidden" role="dialog" aria-live="polite"></div>' +
@@ -25017,7 +25042,7 @@ body.v102 #toast { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: auto
 
   function v100InitMap() {
     if (v100.map) return;
-    var m = L.map("v100-map", { zoomControl: false, rotateControl: false, maxZoom: 19, worldCopyJump: true, tap: true });
+    var m = L.map("v100-map", { zoomControl: false, rotate: true, rotateControl: false, touchRotate: false, bearing: 0, maxZoom: 19, worldCopyJump: true, tap: true });
     v100.map = m;
     var view = null;
     try { view = JSON.parse(localStorage.getItem(V100_VIEW_KEY) || "null"); } catch (e) {}
@@ -25027,12 +25052,13 @@ body.v102 #toast { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: auto
     setupBaseMap(m, false);
     // passeios: todos num "papel" só, com a transparência no papel inteiro — onde várias passadas
     // se sobrepõem a faixa não escurece (fica uma faixa só, como no Maps.me)
-    var pT = m.createPane("v100trips"); pT.style.zIndex = 405; pT.style.opacity = "0.62";
-    var pR = m.createPane("v100routes"); pR.style.zIndex = 415;
-    var pX = m.createPane("v100extra"); pX.style.zIndex = 410;
-    var pS = m.createPane("v100sel"); pS.style.zIndex = 430;
+    // v10.6.2: os papéis ficam dentro da parte do mapa que gira (senão as linhas somem com o mapa girado)
+    var pT = m.createPane("v100trips", m._rotatePane); pT.style.zIndex = 405; pT.style.opacity = "0.62";
+    var pR = m.createPane("v100routes", m._rotatePane); pR.style.zIndex = 415;
+    var pX = m.createPane("v100extra", m._rotatePane); pX.style.zIndex = 410;
+    var pS = m.createPane("v100sel", m._rotatePane); pS.style.zIndex = 430;
     // v10.2.1: nomes de cidades, bairros e divisas por cima do satélite (Esri, o mesmo do planejamento)
-    var pL = m.createPane("v100labels"); pL.style.zIndex = 395; pL.style.pointerEvents = "none";
+    var pL = m.createPane("v100labels", m._rotatePane); pL.style.zIndex = 395; pL.style.pointerEvents = "none";
     v100.labels = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { pane: "v100labels", maxZoom: 19, attribution: "Esri Reference" });
     v100.rTrips = L.canvas({ pane: "v100trips", tolerance: 10 });
     v100.rRoutes = L.canvas({ pane: "v100routes", tolerance: 10 });
@@ -25191,8 +25217,8 @@ body.v102 #toast { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: auto
   // linha mais perto do toque (rotas ganham um pouco de preferência sobre passeios por cima delas)
   function v100Pick(ev) {
     var m = v100.map, cp = ev.containerPoint, tol = 16, best = null, bestD = Infinity;
-    var near = m.containerPointToLatLng([cp.x - tol, cp.y - tol]), far = m.containerPointToLatLng([cp.x + tol, cp.y + tol]);
-    var box = L.latLngBounds(near, far);
+    // os 4 cantos (com o mapa girado, 2 cantos opostos podem dar uma caixa achatada)
+    var box = L.latLngBounds([[cp.x - tol, cp.y - tol], [cp.x + tol, cp.y - tol], [cp.x - tol, cp.y + tol], [cp.x + tol, cp.y + tol]].map(function (q) { return m.containerPointToLatLng(q); }));
     [["rotas", 4], ["comunidade", 2], ["falta", 1], ["terra", 0], ["passeios", 0]].forEach(function (g) {
       if (!v100.show[g[0]] || !m.hasLayer(v100.groups[g[0]])) return;
       v100.groups[g[0]].eachLayer(function (l) {
@@ -25402,24 +25428,98 @@ body.v102 #toast { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: auto
     if (!v100.map) return;
     var ll = [c.latitude, c.longitude];
     var hd = c.heading != null && !isNaN(c.heading) && (c.speed == null || c.speed > 1) ? c.heading : null;
-    if (!v100.posMarker) { v100.posMarker = L.marker(ll, { icon: youAreHereIcon(hd != null), interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(v100.map); v100.posHead = hd != null; }
+    // v10.6.2: o GPS do navegador do celular quase nunca diz a direção — calcula pelo caminho andado
+    // (a cada ~12 m de deslocamento com GPS bom); parado, mantém a última direção
+    if (hd == null && !(c.speed != null && c.speed < 1)) {
+      var lp = v100.headFrom;
+      if (!lp) v100.headFrom = { lat: c.latitude, lng: c.longitude };
+      else {
+        var mv = haversineMeters(lp.lat, lp.lng, c.latitude, c.longitude);
+        if (mv >= Math.max(12, Math.min(c.accuracy || 0, 40))) { v100.lastHd = bearingDeg(lp, { lat: c.latitude, lng: c.longitude }); v100.headFrom = { lat: c.latitude, lng: c.longitude }; }
+      }
+      if (v100.lastHd != null) hd = v100.lastHd;
+    } else if (hd != null) { v100.lastHd = hd; v100.headFrom = { lat: c.latitude, lng: c.longitude }; }
+    // velocidade: a do GPS; se ele não informar, estimada pela distância entre as posições
+    var tnow = pos.timestamp || Date.now(), pf = v100.prevFix, sp = c.speed != null && !isNaN(c.speed) ? c.speed : null;
+    if (sp == null && pf && tnow - pf.t > 500) sp = haversineMeters(pf.lat, pf.lng, c.latitude, c.longitude) / ((tnow - pf.t) / 1000);
+    if (!pf || tnow - pf.t > 500) v100.prevFix = { lat: c.latitude, lng: c.longitude, t: tnow };
+    if (sp != null) v100.speed = v100.speed == null ? sp : v100.speed * 0.5 + sp * 0.5;
+    hd = v100PickHd(hd);
+    if (!v100.posMarker) { v100.posMarker = L.marker(ll, { icon: v100PosIcon(hd != null), interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(v100.map); v100.posHead = hd != null; }
     else {
       v100.posMarker.setLatLng(ll);
-      if ((hd != null) !== v100.posHead) { v100.posMarker.setIcon(youAreHereIcon(hd != null)); v100.posHead = hd != null; }
+      if ((hd != null) !== v100.posHead) { v100.posMarker.setIcon(v100PosIcon(hd != null)); v100.posHead = hd != null; }
     }
-    if (hd != null) { var el2 = v100.posMarker.getElement && v100.posMarker.getElement(); var pk = el2 && el2.querySelector(".you-are-here-puck"); if (pk) pk.style.transform = "rotate(" + Math.round(hd) + "deg)"; }
     if (v100.follow) {
       var z = v100.map.getZoom();
       if (!v100.followZoomed) { z = Math.max(z, 15); v100.followZoomed = true; }
+      // v10.6.2: no modo "gira", o mapa gira para a frente do carro ficar para cima (como na navegação)
+      if (hd != null && v100Turns()) v100.map.setBearing(-hd);
       v100.map.setView(ll, z, { animate: true });
     }
+    v100ArrowTo(hd);
     v100FollowBtn();
+  }
+  // gira a seta (a conta desconta o giro do mapa, para ela apontar certo na tela)
+  function v100ArrowTo(hd) {
+    if (hd == null || !v100.posMarker) return;
+    var el2 = v100.posMarker.getElement && v100.posMarker.getElement(); var pk = el2 && el2.querySelector(".you-are-here-puck");
+    if (pk) pk.style.transform = "rotate(" + Math.round(hd + (v100.map.getBearing ? v100.map.getBearing() : 0)) + "deg)";
+  }
+
+  // ---------- v10.6.2: bússola do celular (como no Maps.me) ----------
+  // Parado ou devagar (até ~10 km/h) a seta aponta para onde o celular está virado (bússola).
+  // Andando mais rápido vale a direção do caminho (dentro do carro a lataria atrapalha a bússola).
+  function v100PickHd(course) {
+    var fresh = v100.cmp != null && Date.now() - v100.cmpAt < 3000;
+    var fast = v100.speed != null && !isNaN(v100.speed) && v100.speed >= 2.8;
+    if (fast && course != null) return course;
+    if (fresh) return v100.cmp;
+    return course;
+  }
+  function v100Compass() {
+    if (v100.cmpOn || !(v100Mobile() || FDE_NATIVE)) return;
+    v100.cmpOn = true;
+    var abs = "ondeviceorientationabsolute" in window;
+    window.addEventListener(abs ? "deviceorientationabsolute" : "deviceorientation", function (e) {
+      var h = null;
+      if (e.webkitCompassHeading != null && !isNaN(e.webkitCompassHeading)) h = e.webkitCompassHeading;
+      else if (e.alpha != null && (abs || e.absolute)) h = 360 - e.alpha;
+      if (h == null) return;
+      var so = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+      h = ((h + so) % 360 + 360) % 360;
+      // suaviza (pelo caminho mais curto do círculo) para a seta não tremer
+      if (v100.cmp == null) v100.cmp = h;
+      else { var d = ((h - v100.cmp + 540) % 360) - 180; v100.cmp = ((v100.cmp + d * 0.25) % 360 + 360) % 360; }
+      v100.cmpAt = Date.now();
+      var now = Date.now();
+      if (now - (v100.cmpDraw || 0) < 120 || !v100.map || !v100.posMarker) return;
+      v100.cmpDraw = now;
+      var hd = v100PickHd(v100.lastHd);
+      if (hd == null) return;
+      if (!v100.posHead) { v100.posMarker.setIcon(v100PosIcon(true)); v100.posHead = true; }
+      if (v100.follow && v100Turns()) {
+        var b = -hd, cur = v100.map.getBearing();
+        if (Math.abs(((b - cur + 540) % 360) - 180) >= 2) v100.map.setBearing(b);
+      }
+      v100ArrowTo(hd);
+    }, true);
   }
   function v100FollowBtn() {
     var b = document.getElementById("v100-locate");
-    if (b) b.classList.toggle("on", !!v100.follow);
+    if (b) { b.classList.toggle("on", !!v100.follow); b.classList.toggle("rot", !!v100.follow && v100Mode() === 2); b.setAttribute("aria-label", !v100.follow ? "Minha posição" : v100Mode() === 2 ? "Seguindo, mapa gira com você (toque para norte para cima)" : "Seguindo, norte para cima (toque para o mapa girar)"); }
+    // parou de seguir (arrastou, abriu uma rota…): o mapa volta com o norte para cima
+    if (!v100.follow && v100.map && v100.map.getBearing && v100.map.getBearing() !== 0) {
+      v100.map.setBearing(0);
+      var el2 = v100.posMarker && v100.posMarker.getElement && v100.posMarker.getElement(); var pk = el2 && el2.querySelector(".you-are-here-puck");
+      if (pk && v100.lastHd != null) pk.style.transform = "rotate(" + Math.round(v100.lastHd) + "deg)";
+    }
   }
+  // modo "gira": 1 = norte para cima (só a seta gira), 2 = o mapa gira com você
+  function v100Mode() { if (v100.mode == null) { var sm = null; try { sm = localStorage.getItem("fde_follow_mode"); } catch (e) {} v100.mode = sm === "1" ? 1 : 2; } return v100.mode; }
+  function v100Turns() { return v100Mode() === 2 && (v100Mobile() || FDE_NATIVE) && !!v100.map.setBearing; }
   function v100Watch(on) {
+    if (on) v100Compass();
     if (!navigator.geolocation) return;
     if (on && v100.watch == null) {
       // posição precisa e atualizada (antes: aproximada e de até 30 s atrás — o ponto quase não andava)
@@ -25430,6 +25530,20 @@ body.v102 #toast { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: auto
     }
   }
   function v100Locate(userAsked) {
+    v100Mode();
+    // v10.6.2: já seguindo, tocar de novo troca o modo (como no Maps.me)
+    if (userAsked && v100.follow && (v100Mobile() || FDE_NATIVE)) {
+      v100.mode = v100.mode === 2 ? 1 : 2;
+      try { localStorage.setItem("fde_follow_mode", String(v100.mode)); } catch (e) {}
+      if (v100.mode === 1) v100.map.setBearing(0);
+      else { var h0 = v100PickHd(v100.lastHd); if (h0 != null) v100.map.setBearing(-h0); }
+      v100ArrowTo(v100PickHd(v100.lastHd));
+      showToast(v100.mode === 2 ? "🧭 O mapa gira com você (frente para cima)" : "⬆️ Norte para cima — só a seta gira");
+      v100FollowBtn();
+      return;
+    }
+    if (userAsked && window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") { try { DeviceOrientationEvent.requestPermission().catch(function () {}); } catch (e) {} }
+    v100Compass();
     v100.follow = true;
     if (v100.pos && v100.map) { v100.map.setView([v100.pos.lat, v100.pos.lng], Math.max(v100.map.getZoom(), 15)); v100.followZoomed = true; }
     else if (userAsked) showToast("Procurando a sua posição…");
@@ -26659,7 +26773,7 @@ body.v102 #toast { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: auto
   // nomes das rotas em cima da linha (só com o mapa perto, só as que aparecem na tela)
   function v106Names() {
     var m = v100.map; if (!m) return;
-    if (!v106.names) { var pn = m.createPane("v100names"); pn.style.zIndex = 425; pn.style.pointerEvents = "none"; v106.names = L.layerGroup().addTo(m); }
+    if (!v106.names) { var pn = m.createPane("v100names", m._rotatePane); pn.style.zIndex = 425; pn.style.pointerEvents = "none"; v106.names = L.layerGroup().addTo(m); }
     var z = m.getZoom(), b = m.getBounds().pad(0.1);
     var sig = z >= 13 && v100.show.rotas ? z + ":" + b.toBBoxString() + ":" + (v100.drawnSig || "").length : "off";
     if (sig === v106.namesSig) return;
