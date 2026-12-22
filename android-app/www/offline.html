@@ -5826,7 +5826,6 @@ body.v100.v100-classic #v100-back-map { display: flex; }
 .v100-round .v90-ico { width: 22px; height: 22px; }
 .v100-round.on { color: var(--acc); }
 #v100-locate.on { background: var(--acc); color: var(--onAcc); }
-#v100-locate.on .v90-ico path { fill: currentColor; }
 #v100-locate.on.rot { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--acc), 0 2px 8px rgba(0,0,0,.35); }
 .v100-side-btns { position: absolute; z-index: 1001; right: 10px; bottom: 18px; display: flex; flex-direction: column; gap: 10px; transition: bottom .15s; }
 body.nav-running-shown .v100-side-btns { bottom: 86px; }
@@ -6999,8 +6998,17 @@ body.v102 #toast { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: auto
   var STORAGE_KEY = "jipeRotas_savedRoutes_v1";
   var DRAFT_KEY = "jipeRotas_draft_v1";
 
-  var APP_VERSION = "10.6.2";
+  var APP_VERSION = "10.6.3";
   var CHANGELOG = [
+    {
+      version: "10.6.3",
+      date: "22/12/2026",
+      changes: [
+        "Mapa inicial volta a seguir você sozinho ao abrir o app ou voltar para ele",
+        "Andando de carro, se o mapa foi arrastado sem querer, ele volta a seguir depois de 20 segundos sem mexer",
+        "Botão de posição com seta cheia, como a do Maps.me (antes parecia a letra A)"
+      ]
+    },
     {
       version: "10.6.2",
       date: "03/12/2026",
@@ -24951,7 +24959,7 @@ body.v102 #toast { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: auto
       rec: '<circle cx="12" cy="12" r="6.5" fill="currentColor" stroke="none"/>',
       layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
       locate: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
-      navarrow: '<path d="M12 3 L19 20 L12 16 L5 20 Z" stroke-linejoin="round"/>',
+      navarrow: '<path d="M20.5 3.5 L3.5 10.6 L11 13 L13.4 20.5 Z" fill="currentColor" stroke-linejoin="round"/>',
       flag: '<path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>',
       tent: '<path d="M12 4 3 20h18z"/><path d="M12 4v16M9 20l3-6 3 6"/>',
       user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
@@ -25084,7 +25092,8 @@ body.v102 #toast { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: auto
       v100.moveT = setTimeout(function () { v100LoadExtras(); if (v100.show.falta) { try { v101DrawFalta(); } catch (e) {} } }, 700);
       v106Names();
     });
-    m.on("dragstart", function () { v100.follow = false; v100FollowBtn(); });   // arrastou: para de seguir até tocar em "minha posição"
+    m.on("dragstart", function () { v100.follow = false; v100.touchAt = Date.now(); v100FollowBtn(); });
+    m.on("drag zoomstart", function () { if (!v100.follow) v100.touchAt = Date.now(); });   // arrastou: para de seguir até tocar em "minha posição"
     v100Draw(true);
   }
 
@@ -25445,6 +25454,8 @@ body.v102 #toast { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: auto
     if (!pf || tnow - pf.t > 500) v100.prevFix = { lat: c.latitude, lng: c.longitude, t: tnow };
     if (sp != null) v100.speed = v100.speed == null ? sp : v100.speed * 0.5 + sp * 0.5;
     hd = v100PickHd(hd);
+    // v10.6.3: arrastou o mapa sem querer andando de carro? depois de 20 s sem mexer, volta a seguir
+    if (!v100.follow && v100.followSet && (v100Mobile() || FDE_NATIVE) && v100.speed != null && v100.speed >= 2.8 && Date.now() - (v100.touchAt || 0) > 20000 && !v100Busy()) { v100.follow = true; }
     if (!v100.posMarker) { v100.posMarker = L.marker(ll, { icon: v100PosIcon(hd != null), interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(v100.map); v100.posHead = hd != null; }
     else {
       v100.posMarker.setLatLng(ll);
@@ -25470,6 +25481,11 @@ body.v102 #toast { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: auto
   // ---------- v10.6.2: bússola do celular (como no Maps.me) ----------
   // Parado ou devagar (até ~10 km/h) a seta aponta para onde o celular está virado (bússola).
   // Andando mais rápido vale a direção do caminho (dentro do carro a lataria atrapalha a bússola).
+  // cartão aberto, recortando trecho ou menu: o usuário está fazendo algo, não volta a seguir sozinho
+  function v100Busy() {
+    var h = document.getElementById("v100-home");
+    return !!(h && (h.classList.contains("v100-card-open") || h.classList.contains("v102-on"))) || !!(typeof v102 === "object" && v102.active) || !!document.querySelector("#v100-drawer:not(.hidden)");
+  }
   function v100PickHd(course) {
     var fresh = v100.cmp != null && Date.now() - v100.cmpAt < 3000;
     var fast = v100.speed != null && !isNaN(v100.speed) && v100.speed >= 2.8;
@@ -25707,7 +25723,8 @@ body.v102 #toast { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: auto
         v100LoadExtras();
         // celular: mostra a posição sozinho; PC: só quando pedir (não pergunta a localização à toa)
         if (v100Mobile() || FDE_NATIVE) {
-          if (!v100.followSet) { v100.follow = true; v100.followSet = true; v100FollowBtn(); if (v100.pos) v100Locate(false); }
+          // v10.6.3: toda vez que o mapa inicial aparece no celular, volta a seguir você
+          if (!v100.followSet || !v100.follow) { v100.follow = true; v100.followSet = true; v100FollowBtn(); if (v100.pos) v100Locate(false); }
           v100Watch(true);
         }
       } catch (e) { console.warn("v10.0 mapa inicial:", e); }
@@ -25845,7 +25862,11 @@ body.v102 #toast { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: auto
     window.addEventListener("resize", function () { if (v100.map && v100OnHome()) { v100.map.invalidateSize(); v100RenderPc(); } });
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "hidden") v100Watch(false);
-      else if (v100OnHome() && (v100Mobile() || FDE_NATIVE)) v100Watch(true);
+      else if (v100OnHome() && (v100Mobile() || FDE_NATIVE)) {
+        v100Watch(true);
+        // v10.6.3: voltou para o app — o mapa volta a seguir (como no Maps.me)
+        if (!v100.follow && !v100Busy()) { v100.follow = true; v100FollowBtn(); if (v100.pos) v100Locate(false); }
+      }
     });
 
     // entrou/saiu da conta ou sincronizou: atualiza o rodapé do painel do PC
